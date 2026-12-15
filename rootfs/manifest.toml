@@ -1,0 +1,53 @@
+# MikroOS rootfs install manifest (macOS-style layout).
+#
+# Maps a staged program (by file name in `userspace/bin/`) to its install path in
+# the kernel's VFS. `build.rs` reads this to build the embedded-program table, so
+# the install-path *policy* lives here as data instead of as a hardcoded `match`
+# in build code. Any executable found in `userspace/bin/` that is NOT listed here
+# installs to `/System/bin/<name>` (the default for ordinary commands), so adding a
+# new CLI utility needs no manifest edit — only the non-default system paths below.
+#
+# Layout (macOS-like, see architecture.md §2.1):
+#   /System            read-only, kernel-resident boot-fs (the "System volume"):
+#                      OS executables, GUI services, CLI tools.
+#   /Applications      GUI applications (resident in the boot-fs, read-only).
+#   /Users /Library /Volumes /Developer /Recovery   mutable "Data volume" served
+#                      by the Ring-3 fsd (see FSD_MOUNTS in syscall/fs.rs).
+
+[install]
+# PID 1 init (special: launched by the kernel before anything else).
+init = "/init"
+
+# Ring-3 system services (started by the kernel service supervisor).
+serviced = "/System/Services/serviced"
+gfxd = "/System/Services/gfxd"
+fsd = "/System/Services/fsd"
+fstest = "/System/Services/fstest"
+netd = "/System/Services/netd"
+logd = "/System/Services/logd"
+
+# GUI system services.
+compositor = "/System/compositor"
+windowd = "/System/windowd"
+inputd = "/System/inputd"
+greeter = "/System/greeter"
+
+# GUI applications.
+filemanager = "/Applications/filemanager"
+terminal = "/Applications/terminal"
+settings = "/Applications/settings"
+calculator = "/Applications/calculator"
+taskmanager = "/Applications/taskmanager"
+preview = "/Applications/preview"
+notepad = "/Applications/notepad"
+paint = "/Applications/paint"
+camera = "/Applications/camera"
+notes = "/Applications/notes"
+calendar = "/Applications/calendar"
+reminders = "/Applications/reminders"
+photos = "/Applications/photos"
+diskutil = "/Applications/diskutil"
+systeminfo = "/Applications/systeminfo"
+screenshot = "/Applications/screenshot"
+# Per-session desktop agent (runs as the logged-in user; see apps/gui/desktop).
+desktop = "/Applications/desktop"

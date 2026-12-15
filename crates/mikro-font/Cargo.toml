@@ -1,0 +1,12 @@
+# Pure font rasterizers (bitmap font + minimal TrueType) for MikroOS.
+# `#![no_std]` + `alloc`, no other deps. Consumed by the Ring-3 GUI (apps/gui).
+[package]
+name = "mikro-font"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS font rasterizers (bitmap + TrueType)"
+
+[lib]
+name = "mikro_font"
+
+[dependencies]

@@ -1,0 +1,11 @@
+# MikroOS requires nightly: `.cargo/config.toml` uses -Zbuild-std to compile
+# core/alloc for the bare-metal target, and `bootimage` needs llvm-tools to
+# assemble the bootable image. Pinning here makes plain `cargo run` work
+# without touching the global rustup default.
+[toolchain]
+# Pinned: later nightlies added required `Step` methods that x86_64 0.14.13
+# (the paging crate) does not implement, so a floating `nightly` stops
+# building the kernel the day rustup updates it.
+channel = "nightly-2026-02-20"
+components = ["rust-src", "llvm-tools-preview"]
+targets = ["x86_64-unknown-none", "aarch64-unknown-none", "aarch64-unknown-none-softfloat"]

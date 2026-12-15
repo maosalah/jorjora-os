@@ -1,0 +1,10 @@
+[package]
+name = "mikro-bootinfo"
+version = "0.1.0"
+edition = "2018"
+description = "bootloader 0.9's BootInfo types (vendored) so the aarch64 kernel can describe RAM the same way"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = ["map_physical_memory"]
+map_physical_memory = []

@@ -1,0 +1,12 @@
+# MikroOS GUI app: windowd — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "windowd"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "windowd"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

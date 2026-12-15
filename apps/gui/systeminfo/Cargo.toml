@@ -1,0 +1,13 @@
+# MikroOS GUI app: systeminfo — hardware and software report.
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "systeminfo"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "systeminfo"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

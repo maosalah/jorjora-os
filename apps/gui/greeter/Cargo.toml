@@ -1,0 +1,14 @@
+# MikroOS GUI app: greeter — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "greeter"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "greeter"
+path = "src/main.rs"
+
+[dependencies]
+# The shared GUI library (renderer, widgets, wm, terminal view, syscalls). It
+# re-exports mikro-abi/libmikro/mikro-image/mikro-font, so this is the only dep.
+mikro-gui = { path = ".." }

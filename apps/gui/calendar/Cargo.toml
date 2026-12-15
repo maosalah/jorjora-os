@@ -1,0 +1,13 @@
+# MikroOS GUI app: calendar — month/week/day views and events.
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "calendar"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "calendar"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

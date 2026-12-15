@@ -1,0 +1,15 @@
+# MikroOS GUI app: camera — live preview + photos from a USB (UVC) webcam.
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "camera"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "camera"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }
+# Pure UVC helpers: YUY2/NV12 → RGB, the MJPEG default-Huffman fix-up.
+mikro-uvc = { path = "../../../crates/mikro-uvc" }

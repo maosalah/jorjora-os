@@ -1,0 +1,127 @@
+[package]
+name = "mikro_os"
+version = "0.1.0"
+edition = "2021"
+authors = ["MikroOS Team"]
+description = "نظام تشغيل عربي - Arabic Operating System with Microkernel Architecture"
+
+[[bin]]
+name = "mikro_os"
+path = "src/main.rs"
+
+[features]
+# Builds an in-kernel test runner into the normal boot image.  Run with
+# `cargo run --features test_mode`; the kernel executes its test suite, prints
+# results over serial, and exits QEMU via `isa-debug-exit`.
+test_mode = []
+# Enables the preemptive thread manager integration (work in progress).
+threads = []
+# Autostarts the `fstest` FS-RPC verification harness at boot. It does heavy fsd
+# I/O (multi-block files, encryption canary, fork, etc.) that competes with the GUI
+# for the single core, so it is OFF by default (the user's normal image boots
+# straight to the desktop) and ON only for verification runs (--features fs_selftest).
+fs_selftest = []
+
+[dependencies]
+mikro-abi = { path = "../mikro-abi" }
+# SHA-256/HMAC — same crate the build script signs with (see [build-dependencies]).
+mikro-crypto = { path = "../mikro-crypto" }
+# WAV/PCM parsing for sys_audio_play (see drivers::ac97).
+mikro-audio = { path = "../mikro-audio" }
+# UVC descriptor parsing / negotiation / frame assembly for the USB camera
+# driver (drivers::usb::uvc) — pure, host-tested.
+mikro-uvc = { path = "../mikro-uvc" }
+# Boot handoff contract with the UEFI loader (kernel::handoff).
+mikro-handoff = { path = "../mikro-handoff" }
+spin = "0.9"
+lazy_static = { version = "1.4", features = ["spin_no_std"] }
+
+[dependencies.crossbeam-queue]
+version = "0.3"
+default-features = false
+features = ["alloc"]
+
+# PC-only hardware crates: the aarch64 port (src/arm64) boots QEMU `virt`
+# directly and drives PL011/GIC/fw_cfg itself.
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+x86_64 = "0.14"
+uart_16550 = "0.2"
+pic8259 = "0.10"
+pc-keyboard = "0.7"
+bootloader = { version = "0.9", features = ["map_physical_memory"] }
+
+# aarch64: stand-ins exposing the same APIs (main.rs aliases them as
+# `x86_64` and `bootloader`), so the shared kernel code is unchanged.
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+mikro-x86-shim = { path = "../mikro-x86-shim" }
+mikro-bootinfo = { path = "../mikro-bootinfo" }
+pc-keyboard = "0.7"
+
+[build-dependencies]
+# The build script computes the executable-signature manifest with the SAME
+# SHA-256/HMAC the kernel verifies with at load time.
+mikro-crypto = { path = "../mikro-crypto" }
+
+[package.metadata.bootimage]
+# Accelerators are tried in order: HVF (macOS Hypervisor.framework — only
+# engages on an x86-64 host; on Apple Silicon the x86-64 guest can never use it
+# and QEMU warns + falls through) then TCG software emulation with tuning that
+# matters when TCG is all we have (every Apple Silicon host):
+#   thread=multi — run the vCPU on its own host thread (MTTCG) instead of
+#                  interleaving with the QEMU main loop,
+#   tb-size=1024 — 1 GiB translation-block cache; the default (¼ of guest RAM,
+#                  capped low) thrashes on the GUI's hot pixel loops, forcing
+#                  costly retranslation. `-cpu max` is valid under both.
+# `-m 4G` gives the kernel + GUI processes ample RAM.
+# `-vga none -device virtio-gpu-pci`: swap the default Bochs/std-vga adapter
+# for virtio-gpu, which `drivers::virtio_gpu` drives directly (see that
+# module's docs) — an explicit "this rect changed" flush instead of the host
+# rediscovering damage by scanning a dirty-page bitmap over the whole
+# framebuffer every refresh tick. Falls back to std-vga automatically if this
+# flag is ever removed (`framebuffer::init()` tries virtio-gpu first).
+# `-device AC97,audiodev=snd0 -audiodev coreaudio,id=snd0`: adds the AC97
+# audio card `drivers::ac97` drives for notification/click sounds (see that
+# module's docs). `coreaudio` is macOS's native QEMU audio backend, so `cargo
+# run` actually plays sound through the host; on a non-macOS host swap this
+# for `pa`/`alsa`/`dsound` — the driver itself doesn't care which backend
+# QEMU renders through.
+# `-device qemu-xhci -device usb-kbd -device usb-tablet`: a USB 3 host
+# controller with a boot-protocol keyboard and an absolute-pointer tablet,
+# driven by `drivers::xhci` (polled). The PS/2 keyboard/mouse stay present;
+# QEMU routes host input to the USB devices once they exist.
+# `-netdev user`: QEMU user networking serves IPv4 and IPv6 by default (router
+# advertisements for fec0::/64, router fec0::2 / fe80::2, DNS fec0::3), so the
+# guest also gets a SLAAC address. Do NOT write `ipv6=on` alone — naming only
+# one family disables the other (DHCP then fails); use `ipv4=on,ipv6=on`.
+# To reach a guest TCP server from the host add a forward, e.g.
+# `user,id=net0,hostfwd=tcp::5555-:5555`, run `nc -l 5555` in MikroOS, then
+# `nc localhost 5555` on the host.
+# `-device ahci` + a `null-co`-backed `-device nvme`: an (empty) AHCI HBA and a
+# 64 MiB zero-reading NVMe namespace, so every `cargo run` exercises the AHCI
+# and NVMe bring-up in `drivers::{ahci,nvme}` without needing any image file.
+# Real FAT/GPT test disks come from scripts/mkdisks.sh; boot-smoke.sh attaches
+# them when present (see that script for the equivalent QEMU flags).
+run-args = [
+    # TCG only: HVF can't run an x86_64 guest on an Apple Silicon host (it
+    # printed "invalid accelerator hvf" and fell back to TCG on every run).
+    "-accel", "tcg,thread=multi,tb-size=1024",
+    "-cpu", "max",
+    "-m", "4G",
+    "-vga", "none",
+    "-device", "virtio-gpu-pci",
+    "-device", "AC97,audiodev=snd0",
+    # Output only: the AC97 capture voices (line-in / mic) have no host backend
+    # and only produced "Could not create a backend for voice" warnings.
+    "-audiodev", "coreaudio,id=snd0,in.voices=0",
+    "-serial", "stdio",
+    "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",  "file=hdd.img,format=raw,if=ide,index=1,media=disk",
+    "-netdev", "user,id=net0",
+    "-device", "rtl8139,netdev=net0",
+    "-device", "qemu-xhci",
+    "-device", "usb-kbd",
+    "-device", "usb-tablet",
+    "-device", "ahci,id=ahci",
+    "-blockdev", "driver=null-co,node-name=nvmnull,size=67108864,read-zeroes=on",
+    "-device", "nvme,serial=mikro-null,drive=nvmnull"
+]

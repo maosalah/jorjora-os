@@ -1,0 +1,17 @@
+[package]
+name = "mikro-x86-shim"
+version = "0.1.0"
+edition = "2018"
+description = "The subset of the `x86_64` crate (0.14.13) the MikroOS kernel uses, re-implemented for aarch64"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+bit_field = "0.10.1"
+bitflags = "2.3.2"
+rustversion = "1.0.5"
+
+[features]
+default = ["instructions", "step_trait"]
+instructions = []
+step_trait = []
+const_fn = []

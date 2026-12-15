@@ -1,0 +1,151 @@
+# MikroOS CI: build the kernel + apps, run host unit tests for the pure crates,
+# build the bootimage, and boot it under QEMU (TCG) with a PASS/FAIL smoke test.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # Fast host-only job: the real apps/gui canvas + widget sources compiled for
+  # the host (tests/gui-host) with golden-image and event->state tests.
+  host-gui-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tests/gui-host -> ${{ runner.temp }}/gui-host-target
+      - name: Host GUI tests (canvas goldens + widgets)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/gui-host-target
+          OUT: ${{ runner.temp }}/gui-host-out
+        run: scripts/host-gui-tests.sh
+      - name: Upload failing renders
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-host-diffs
+          path: ${{ runner.temp }}/gui-host-out
+          if-no-files-found: ignore
+
+  build-and-boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages (QEMU, nasm, binutils)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils nasm binutils llvm
+          # userspace/bin/Makefile links the asm programs with a cross-named ld;
+          # the host x86_64 GNU ld produces the same static ELF64.
+          sudo ln -sf "$(command -v ld)" /usr/local/bin/x86_64-elf-ld
+          qemu-system-x86_64 --version
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        run: |
+          rustup toolchain install   # nightly + rust-src + llvm-tools-preview + x86_64-unknown-none
+          rustup show active-toolchain
+          rustc -vV
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/gui -> target
+            apps/bin -> target
+          cache-directories: ~/.cargo/bin
+
+      - name: Install cargo-bootimage
+        run: command -v bootimage || cargo install bootimage --locked
+
+      - name: Host unit tests (pure no_std crates)
+        # Run from outside the repo so the bare-metal .cargo/config.toml
+        # (build.target + build-std) does not apply; these crates are plain
+        # no_std + alloc and build fine for the host.
+        working-directory: ${{ runner.temp }}
+        run: >
+          cargo +nightly test --manifest-path "$GITHUB_WORKSPACE/Cargo.toml"
+          -p mikro-abi -p mikro-audio -p mikro-image -p mikro-font -p mikro-crypto -p mikro-uvc
+
+      - name: cargo check (kernel; also builds apps/bin + apps/gui via build.rs)
+        run: cargo check
+
+      - name: cargo check (apps/gui workspace)
+        working-directory: apps/gui
+        run: cargo check --workspace
+
+      - name: cargo check (apps/bin)
+        working-directory: apps/bin
+        run: cargo check
+
+      - name: Build bootimage
+        run: cargo bootimage
+
+      - name: Boot smoke test (QEMU TCG)
+        run: scripts/boot-smoke.sh 480 "$RUNNER_TEMP/serial.log"
+
+      - name: Enable KVM (if the runner exposes it)
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "MIKRO_ACCEL=kvm" >> "$GITHUB_ENV"; echo "KVM available"
+          else
+            echo "MIKRO_TIME_SCALE=3" >> "$GITHUB_ENV"; echo "no KVM: TCG with 3x timeouts"
+          fi
+
+      - name: Desktop scenarios (reduced CI set, one VM)
+        # tests/desktop/run.py --suite ci: keyboard login, launcher, Alt+Tab,
+        # move/maximize/snap/virtual desktops, input latency, lock-screen
+        # bypass attempts, compositor kill + restart. ~5 min on KVM.
+        timeout-minutes: 25
+        env:
+          MIKRO_TEST_DIR: ${{ runner.temp }}/desktop-tests
+          MIKRO_JUNIT: ${{ runner.temp }}/desktop-tests/junit.xml
+          MIKRO_LATENCY_MAX_MS: "3000"
+        run: |
+          mkdir -p "$MIKRO_TEST_DIR"
+          python3 tests/desktop/run.py --suite ci --shared
+
+      - name: Upload desktop test artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-tests
+          path: ${{ runner.temp }}/desktop-tests
+          if-no-files-found: ignore
+
+      - name: Symbolize crash (if any)
+        if: failure()
+        run: |
+          if grep -aq MIKROOS-CRASH-BEGIN "$RUNNER_TEMP/serial.log" 2>/dev/null; then
+            scripts/symbolize.sh "$RUNNER_TEMP/serial.log" target/x86_64-unknown-none/debug/mikro_os \
+              | tee "$RUNNER_TEMP/backtrace.txt"
+          fi
+
+      - name: Upload serial log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log
+          path: |
+            ${{ runner.temp }}/serial.log
+            ${{ runner.temp }}/backtrace.txt
+          if-no-files-found: ignore

@@ -1,0 +1,40 @@
+//! UI strings for the standalone Terminal Settings app and the desktop agent (file ops + reminder / event alerts). Prefixes: `tset.`, `deskd.`.
+//! `(key, [English, Français, العربية])` — MUST stay sorted by key (binary
+//! search; enforced by a unit test in `strings.rs`) and keys must not repeat
+//! a key from another catalog.
+
+pub static STRINGS: &[(&str, [&str; 3])] = &[
+    ("deskd.copying", ["Copying \u{201C}{}\u{201D}", "Copie de « {} »", "نسخ «{}»"]),
+    ("deskd.emptying_trash", ["Emptying the Trash", "Vidage de la corbeille", "إفراغ سلة المهملات"]),
+    ("deskd.err_disk_full", ["{}: disk full", "{} : disque plein", "{}: القرص ممتلئ"]),
+    ("deskd.err_exists", ["{}: already exists", "{} : existe déjà", "{}: موجود بالفعل"]),
+    ("deskd.err_failed", ["{} failed (error {})", "Échec : {} (erreur {})", "فشل: {} (الخطأ {})"]),
+    ("deskd.err_not_found", ["{}: not found", "{} : introuvable", "{}: غير موجود"]),
+    ("deskd.err_permission", ["{}: permission denied", "{} : permission refusée", "{}: تم رفض الإذن"]),
+    ("deskd.event", ["Event", "Événement", "حدث"]),
+    ("deskd.event_all_day_today", ["Today (all day)", "Aujourd’hui (toute la journée)", "اليوم (طوال اليوم)"]),
+    ("deskd.event_all_day_tomorrow", ["Tomorrow (all day)", "Demain (toute la journée)", "غدًا (طوال اليوم)"]),
+    ("deskd.event_at", ["At {}", "À {}", "في {}"]),
+    ("deskd.event_in_min", ["In {} min", "Dans {} min", "خلال {} دقيقة"]),
+    ("deskd.event_now", ["Starting now", "Commence maintenant", "يبدأ الآن"]),
+    ("deskd.event_started", ["Started at {}", "A commencé à {}", "بدأ في {}"]),
+    ("deskd.into_itself", ["Can't move a folder into itself", "Impossible de déplacer un dossier dans lui-même", "لا يمكن نقل مجلد إلى داخله"]),
+    ("deskd.launching", ["Launching {}", "Lancement de {}", "تشغيل {}"]),
+    ("deskd.moving", ["Moving \u{201C}{}\u{201D}", "Déplacement de « {} »", "نقل «{}»"]),
+    ("deskd.moving_to_trash", ["Moving \u{201C}{}\u{201D} to the Trash", "Placement de « {} » dans la corbeille", "نقل «{}» إلى سلة المهملات"]),
+    ("deskd.new_document", ["New document", "Nouveau document", "مستند جديد"]),
+    ("deskd.new_document_name", ["New Document.txt", "Nouveau document.txt", "مستند جديد.txt"]),
+    ("deskd.new_folder", ["New folder", "Nouveau dossier", "مجلد جديد"]),
+    ("deskd.new_folder_name", ["New Folder", "Nouveau dossier", "مجلد جديد"]),
+    ("deskd.opening", ["Opening {}", "Ouverture de {}", "فتح {}"]),
+    ("deskd.reminder", ["Reminder", "Rappel", "تذكير"]),
+    ("deskd.reminder_due", ["Due {}", "Échéance : {}", "الموعد: {}"]),
+    ("deskd.reminders_overdue", ["{} reminders are due", "{} rappels arrivent à échéance", "حان موعد {} من التذكيرات"]),
+    ("deskd.reminders_overdue_body", ["Open Reminders to see them", "Ouvrez Rappels pour les voir", "افتح التذكيرات لعرضها"]),
+    ("deskd.rename", ["Rename", "Renommer", "إعادة التسمية"]),
+    ("deskd.rename_invalid", ["Rename: names can't be empty or contain \"/\"", "Renommer : le nom ne peut pas être vide ni contenir « / »", "إعادة التسمية: لا يمكن أن يكون الاسم فارغًا أو يحتوي على «/»"]),
+    ("deskd.rename_to", ["Rename to \u{201C}{}\u{201D}", "Renommer en « {} »", "إعادة التسمية إلى «{}»"]),
+    ("deskd.tomorrow_at", ["Tomorrow at {}", "Demain à {}", "غدًا في {}"]),
+    ("tset.footer", ["Changes save automatically · Auto follows the system light / dark mode", "Les modifications sont enregistrées automatiquement · Auto suit le mode clair / sombre du système", "تُحفظ التغييرات تلقائيًا · الوضع التلقائي يتبع وضع النظام الفاتح / الداكن"]),
+    ("tset.title", ["Terminal Settings", "Paramètres du terminal", "إعدادات الطرفية"]),
+];

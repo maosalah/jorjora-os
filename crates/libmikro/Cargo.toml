@@ -1,0 +1,15 @@
+# Shared MikroOS Ring-3 syscall library.
+#
+# `#![no_std]`. Owns the raw `int 0x80` stubs and the safe wrappers that are
+# identical between the `userland/` programs and the `gui/` stack, so they stop
+# duplicating them. Crate-specific wrappers (networking shapes, GUI framebuffer/
+# input/terminal calls) stay in each crate and layer on top of the raw stubs
+# re-exported here. Depends only on `mikro-abi` for numbers/structs/flags.
+[package]
+name = "libmikro"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS Ring-3 safe syscall wrappers (shared by userland + gui)"
+
+[dependencies]
+mikro-abi = { path = "../mikro-abi" }

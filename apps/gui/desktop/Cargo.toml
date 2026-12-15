@@ -1,0 +1,12 @@
+# MikroOS GUI app: desktop — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "desktop"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "desktop"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

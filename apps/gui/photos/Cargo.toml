@@ -1,0 +1,13 @@
+# MikroOS GUI app: photos — the picture library (grid, viewer, albums).
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "photos"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "photos"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

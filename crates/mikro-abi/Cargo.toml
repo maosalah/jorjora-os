@@ -1,0 +1,18 @@
+# Shared MikroOS ABI: the stable user/kernel boundary definitions.
+#
+# This crate is `#![no_std]` and dependency-free so every side of the boundary
+# can import the SAME source of truth: the kernel (Ring 0), the in-kernel user
+# stubs, the standalone Ring-3 `userland/` programs, and the Ring-3 `gui/` stack.
+# Before this crate existed, syscall numbers and `#[repr(C)]` structs were copied
+# into four files and had already drifted (a 32-byte vs 40-byte `Stat`). Keeping
+# them here means a single definition can never disagree with itself.
+[package]
+name = "mikro-abi"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS shared syscall ABI (numbers, repr(C) structs, flags)"
+
+[lib]
+name = "mikro_abi"
+
+[dependencies]

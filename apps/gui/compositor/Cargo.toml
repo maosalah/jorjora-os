@@ -1,0 +1,12 @@
+# MikroOS GUI app: compositor — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "compositor"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "compositor"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

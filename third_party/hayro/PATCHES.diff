@@ -1,0 +1,773 @@
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-0.8.0/Cargo.toml b/hayro/Cargo.toml
+--- a/hayro-0.8.0/Cargo.toml	2006-07-24 05:21:28
++++ b/hayro/Cargo.toml	2026-10-16 02:09:20
+@@ -36,55 +36,21 @@
+ embed-cmaps = ["hayro-interpret/embed-cmaps"]
+ embed-fonts = ["hayro-interpret/embed-fonts"]
+ logging = ["hayro-interpret/logging"]
+-simd = [
+-    "pic-scale/neon",
+-    "pic-scale/rdm",
+-    "pic-scale/sse",
+-    "pic-scale/avx",
+-]
++simd = []
+ 
+ [lib]
+ name = "hayro"
+ path = "src/lib.rs"
+ 
+-[[example]]
+-name = "render"
+-path = "examples/render.rs"
+-
+-[dependencies.bytemuck]
+-version = "1"
+-features = ["bytemuck_derive"]
+-
+-[dependencies.fearless_simd]
+-version = "1.0.0"
+-
+-[dependencies.hayro-interpret]
+-version = "0.8.0"
+-default-features = false
+-
+-[dependencies.image]
+-version = "0.25"
+-features = ["png"]
+-default-features = false
+-
+-[dependencies.kurbo]
+-version = "0.13.0"
+-
+-[dependencies.pic-scale]
+-version = "0.7.9"
+-default-features = false
+-
+-[dependencies.rustc-hash]
+-version = "2"
+-
+-[dependencies.vello_cpu]
+-version = "0.3"
+-features = [
+-    "std",
+-    "png",
+-    "u8_pipeline",
+-]
+-default-features = false
++[dependencies]
++std = { package = "std-shim", path = "../std-shim" }
++bytemuck = { version = "1", features = ["bytemuck_derive"] }
++fearless_simd = { version = "1.0.0", default-features = false, features = ["libm"] }
++hayro-interpret = { version = "0.8.0", default-features = false }
++kurbo = { version = "0.13.0", default-features = false, features = ["libm"] }
++rustc-hash = { version = "2", default-features = false }
++hashbrown = { version = "0.16", default-features = false }
++vello_cpu = { version = "0.3", default-features = false, features = ["libm", "u8_pipeline", "text"] }
+ 
+ [dev-dependencies.log]
+ version = "0.4"
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-0.8.0/src/image.rs b/hayro/src/image.rs
+--- a/hayro-0.8.0/src/image.rs	2006-07-24 05:21:28
++++ b/hayro/src/image.rs	2026-10-16 02:09:20
+@@ -3,9 +3,8 @@
+ use hayro_interpret::util::x_y_advances;
+ use hayro_interpret::{FillRule, ImageData, ImageDrawProps, LumaData, Paint, RgbData};
+ use kurbo::{Affine, Rect};
+-use pic_scale::{
+-    ImageSize, ImageStore, ImageStoreMut, PicScaleError, Resampling, ResamplingFunction, Scaler,
+-};
++pub(crate) struct Scaler;
++impl Scaler { pub(crate) fn new(_: ()) -> Self { Scaler } }
+ use std::sync::Arc;
+ use vello_cpu::peniko::{Compose, Fill, ImageQuality, ImageSampler, Mix};
+ use vello_cpu::{Image, ImageSource, Mask, PixelMetadata, Pixmap, peniko};
+@@ -17,7 +16,7 @@
+ // rendering. In order to avoid having to do another pass over the buffer
+ // to clamp, we instead use Hermite, which has similar quality but doesn't
+ // have this problem.
+-pub(super) const RESAMPLING_FUNCTION: ResamplingFunction = ResamplingFunction::Hermite;
++pub(super) const RESAMPLING_FUNCTION: () = ();
+ 
+ #[derive(Clone, Copy)]
+ enum ImagePixelFormat {
+@@ -128,63 +127,33 @@
+         new_height: u32,
+         pixel_format: ImagePixelFormat,
+     ) -> Vec<u8> {
+-        match pixel_format {
+-            ImagePixelFormat::Luma => self.resize_image_data_impl::<1>(
+-                data,
+-                src_width,
+-                src_height,
+-                new_width,
+-                new_height,
+-                |scaler, source_size, target_size| {
+-                    scaler.plan_planar_resampling(source_size, target_size)
+-                },
+-            ),
+-            ImagePixelFormat::Rgb => self.resize_image_data_impl::<3>(
+-                data,
+-                src_width,
+-                src_height,
+-                new_width,
+-                new_height,
+-                |scaler, source_size, target_size| {
+-                    scaler.plan_rgb_resampling(source_size, target_size)
+-                },
+-            ),
+-            ImagePixelFormat::PremultipliedRgba => self.resize_image_data_impl::<4>(
+-                data,
+-                src_width,
+-                src_height,
+-                new_width,
+-                new_height,
+-                |scaler, source_size, target_size| {
+-                    scaler.plan_rgba_resampling(source_size, target_size, false)
+-                },
+-            ),
++        // no_std port: area-average (box) downscale instead of pic-scale.
++        let n = match pixel_format {
++            ImagePixelFormat::Luma => 1,
++            ImagePixelFormat::Rgb => 3,
++            ImagePixelFormat::PremultipliedRgba => 4,
++        };
++        let (sw, sh, nw, nh) = (src_width as usize, src_height as usize, new_width as usize, new_height as usize);
++        let mut out = vec![0u8; nw * nh * n];
++        for y in 0..nh {
++            let y0 = y * sh / nh;
++            let y1 = ((y + 1) * sh / nh).max(y0 + 1).min(sh);
++            for x in 0..nw {
++                let x0 = x * sw / nw;
++                let x1 = ((x + 1) * sw / nw).max(x0 + 1).min(sw);
++                let cnt = ((y1 - y0) * (x1 - x0)) as u32;
++                for c in 0..n {
++                    let mut acc = 0u32;
++                    for sy in y0..y1 {
++                        let row = sy * sw * n;
++                        for sx in x0..x1 {
++                            acc += data[row + sx * n + c] as u32;
++                        }
++                    }
++                    out[(y * nw + x) * n + c] = ((acc + cnt / 2) / cnt) as u8;
++                }
++            }
+         }
+-    }
+-
+-    fn resize_image_data_impl<const N: usize>(
+-        &self,
+-        data: Vec<u8>,
+-        src_width: u32,
+-        src_height: u32,
+-        new_width: u32,
+-        new_height: u32,
+-        plan: impl FnOnce(
+-            &Scaler,
+-            ImageSize,
+-            ImageSize,
+-        ) -> Result<Arc<Resampling<u8, N>>, PicScaleError>,
+-    ) -> Vec<u8> {
+-        let source_size = ImageSize::new(src_width as usize, src_height as usize);
+-        let target_size = ImageSize::new(new_width as usize, new_height as usize);
+-        let src = ImageStore::<u8, N>::from_slice(&data, src_width as usize, src_height as usize)
+-            .unwrap();
+-        let mut out = vec![0; new_width as usize * new_height as usize * N];
+-        let mut dst =
+-            ImageStoreMut::<u8, N>::from_slice(&mut out, new_width as usize, new_height as usize)
+-                .unwrap();
+-        let plan = plan(&self.global.scaler, source_size, target_size).unwrap();
+-        plan.resample(&src, &mut dst).unwrap();
+         out
+     }
+ 
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-0.8.0/src/lib.rs b/hayro/src/lib.rs
+--- a/hayro-0.8.0/src/lib.rs	2006-07-24 05:21:28
++++ b/hayro/src/lib.rs	2026-10-16 02:09:20
+@@ -45,8 +45,8 @@
+ use hayro_interpret::{BlendMode, Context, DrawMode, DrawProps, ImageDrawProps, SoftMask};
+ use hayro_interpret::{ClipPath, interpret_page};
+ use kurbo::{Affine, BezPath, Rect, Shape};
+-use pic_scale::Scaler;
+-use rustc_hash::FxHashMap;
++use crate::image::Scaler;
++type FxHashMap<K, V> = hashbrown::HashMap<K, V, rustc_hash::FxBuildHasher>;
+ use std::cell::RefCell;
+ use std::ops::RangeInclusive;
+ use std::rc::Rc;
+@@ -78,7 +78,7 @@
+ impl GlobalState {
+     pub(crate) fn new(cache: &RenderCache<'_>, settings: &RenderSettings) -> Self {
+         Self {
+-            level: Level::new(),
++            level: Level::baseline(),
+             outline_cache: cache.outline_cache.clone(),
+             scaler: Scaler::new(image::RESAMPLING_FUNCTION),
+             force_image_interpolation: settings.force_image_interpolation,
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/Cargo.toml b/hayro-interpret/Cargo.toml
+--- a/hayro-interpret-0.8.0/Cargo.toml	2006-07-24 05:21:28
++++ b/hayro-interpret/Cargo.toml	2026-10-16 02:09:20
+@@ -43,98 +43,17 @@
+ name = "hayro_interpret"
+ path = "src/lib.rs"
+ 
+-[[example]]
+-name = "extract_html"
+-path = "examples/extract_html.rs"
+-
+-[[example]]
+-name = "extract_images"
+-path = "examples/extract_images.rs"
+-
+-[dependencies.bitflags]
+-version = "2.10"
+-
+-[dependencies.hayro-cmap]
+-version = "0.1.0"
+-default-features = false
+-
+-[dependencies.hayro-syntax]
+-version = "0.8.0"
+-features = [
+-    "std",
+-    "images",
+-    "unsafe",
+-]
+-default-features = false
+-
+-[dependencies.kurbo]
+-version = "0.13.0"
+-
+-[dependencies.log]
+-version = "0.4"
+-optional = true
+-
+-[dependencies.moxcms]
+-version = "0.8.1"
+-features = ["in_place"]
+-
+-[dependencies.phf]
+-version = "0.13.1"
+-features = ["macros"]
+-default-features = false
+-
+-[dependencies.rustc-hash]
+-version = "2"
+-
+-[dependencies.siphasher]
+-version = "1"
+-
+-[dependencies.skrifa]
+-version = "0.46.0"
+-
+-[dependencies.smallvec]
+-version = "1"
+-
+-[dependencies.yoke]
+-version = "0.8"
+-features = ["derive"]
+-
+-[dev-dependencies.image]
+-version = "0.25"
+-features = ["png"]
+-default-features = false
+-
+-[lints.clippy]
+-collection_is_never_read = "warn"
+-dbg_macro = "warn"
+-debug_assert_with_mut_call = "warn"
+-default_trait_access = "warn"
+-doc_markdown = "warn"
+-fn_to_numeric_cast_any = "warn"
+-infinite_loop = "warn"
+-large_stack_arrays = "warn"
+-mismatching_type_param_order = "warn"
+-negative_feature_names = "warn"
+-redundant_feature_names = "warn"
+-same_functions_in_if_condition = "warn"
+-semicolon_if_nothing_returned = "warn"
+-todo = "warn"
+-too_many_arguments = "allow"
+-unseparated_literal_suffix = "warn"
+-use_self = "warn"
+-wildcard_dependencies = "warn"
+-
+-[lints.rust]
+-elided_lifetimes_in_paths = "warn"
+-keyword_idents_2024 = "forbid"
+-missing_docs = "warn"
+-non_ascii_idents = "forbid"
+-non_local_definitions = "forbid"
+-trivial_numeric_casts = "warn"
+-unnameable_types = "warn"
+-unreachable_pub = "warn"
+-unsafe_op_in_unsafe_fn = "forbid"
+-unused_import_braces = "warn"
+-unused_lifetimes = "warn"
+-unused_macro_rules = "warn"
+-unused_qualifications = "warn"
++[dependencies]
++std = { package = "std-shim", path = "../std-shim" }
++bitflags = "2.10"
++hayro-cmap = { version = "0.1.0", default-features = false }
++hayro-syntax = { version = "0.8.0", default-features = false, features = ["images"] }
++kurbo = { version = "0.13.0", default-features = false, features = ["libm"] }
++log = { version = "0.4", optional = true }
++phf = { version = "0.13.1", default-features = false, features = ["macros"] }
++rustc-hash = { version = "2", default-features = false }
++hashbrown = { version = "0.16", default-features = false }
++siphasher = { version = "1", default-features = false }
++skrifa = { version = "0.46.0", default-features = false, features = ["libm"] }
++smallvec = "1"
++yoke = { version = "0.8", features = ["derive"] }
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/cache.rs b/hayro-interpret/src/cache.rs
+--- a/hayro-interpret-0.8.0/src/cache.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/cache.rs	2026-10-16 02:09:20
+@@ -1,7 +1,7 @@
+ use crate::util::hash128;
+ use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Null, ObjRef, Object, Stream};
+ use kurbo::{Affine, Rect};
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use std::any::Any;
+ use std::collections::hash_map::Entry;
+ use std::sync::{Arc, Mutex};
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/color/device_cmyk.rs b/hayro-interpret/src/color/device_cmyk.rs
+--- a/hayro-interpret-0.8.0/src/color/device_cmyk.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/color/device_cmyk.rs	2026-10-16 02:09:20
+@@ -1,20 +1,17 @@
+ use super::ToRgb;
+-use super::icc::ICCProfile;
+-use std::sync::LazyLock;
+ 
+ #[derive(Debug, Clone)]
+ pub(crate) struct DeviceCmyk;
+ 
++// no_std port: naive CMYK -> RGB instead of the CGATS ICC transform.
+ impl ToRgb for DeviceCmyk {
+     fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
+-        CMYK_TRANSFORM.convert(input, output)
++        for (i, o) in input.chunks_exact(4).zip(output.chunks_exact_mut(3)) {
++            let k = 255 - i[3] as u32;
++            o[0] = ((255 - i[0] as u32) * k / 255) as u8;
++            o[1] = ((255 - i[1] as u32) * k / 255) as u8;
++            o[2] = ((255 - i[2] as u32) * k / 255) as u8;
++        }
++        Some(())
+     }
+ }
+-
+-static CMYK_TRANSFORM: LazyLock<ICCProfile> = LazyLock::new(|| {
+-    ICCProfile::new(
+-        include_bytes!("../../assets/CGATS001Compat-v2-micro.icc"),
+-        4,
+-    )
+-    .unwrap()
+-});
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/color/icc.rs b/hayro-interpret/src/color/icc.rs
+--- a/hayro-interpret-0.8.0/src/color/icc.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/color/icc.rs	2026-10-16 02:09:20
+@@ -1,177 +1,27 @@
++// no_std port: moxcms (std-only) removed. ICC profiles are never constructed, so
++// ICCBased colour spaces fall back to /Alternate or the /N device space.
+ use super::{ToLuma, ToRgb};
+-use moxcms::{
+-    ColorProfile, DataColorSpace, InPlaceTransformExecutor, Layout, Transform8BitExecutor,
+-    TransformOptions,
+-};
+ use std::fmt::{Debug, Formatter};
+-use std::sync::{Arc, OnceLock};
+ 
+-struct ICCColorRepr {
+-    number_components: usize,
+-    is_srgb: bool,
+-    is_lab: bool,
+-    src_profile: Option<ColorProfile>,
+-    src_layout: Layout,
+-    transform_u8: OnceLock<Option<Arc<Transform8BitExecutor>>>,
+-    transform_in_place_u8: Option<Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>>,
+-    transform_in_place_luma_u8: Option<Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>>,
+-}
+-
+ #[derive(Clone)]
+-pub(crate) struct ICCProfile(Arc<ICCColorRepr>);
++pub(crate) struct ICCProfile { n: usize }
+ 
+ impl Debug for ICCProfile {
+-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+-        write!(f, "ICCColor {{..}}")
+-    }
++    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result { write!(f, "ICCColor {{..}}") }
+ }
+ 
+ impl ICCProfile {
+-    pub(super) fn new(profile: &[u8], number_components: usize) -> Option<Self> {
+-        let src_profile = ColorProfile::new_from_slice(profile).ok()?;
+-
+-        const SRGB_MARKER: &[u8] = b"sRGB";
+-
+-        let is_srgb = profile
+-            .get(52..56)
+-            .map(|device_model| device_model == SRGB_MARKER)
+-            .unwrap_or(false);
+-        Self::new_from_src_profile(src_profile, is_srgb, number_components)
+-    }
+-
+-    pub(super) fn new_from_src_profile(
+-        src_profile: ColorProfile,
+-        is_srgb: bool,
+-        number_components: usize,
+-    ) -> Option<Self> {
+-        let is_lab = src_profile.color_space == DataColorSpace::Lab;
+-        let src_layout = match number_components {
+-            1 => Layout::Gray,
+-            3 => Layout::Rgb,
+-            4 => Layout::Rgba,
+-            _ => {
+-                warn!("unsupported number of components {number_components} for ICC profile");
+-
+-                return None;
+-            }
+-        };
+-
+-        let dest_profile = ColorProfile::new_srgb();
+-        let transform_in_place_luma_u8 = if src_layout == Layout::Gray {
+-            let mut dest_luma_profile = ColorProfile::new_gray_with_gamma(1.0);
+-            dest_luma_profile.gray_trc = dest_profile.red_trc.clone();
+-            src_profile
+-                .create_in_place_transform_8bit(
+-                    src_layout,
+-                    &dest_luma_profile,
+-                    TransformOptions::default(),
+-                )
+-                .ok()
+-        } else {
+-            None
+-        };
+-        let transform_in_place_u8 = if src_layout == Layout::Rgb {
+-            src_profile
+-                .create_in_place_transform_8bit(
+-                    src_layout,
+-                    &dest_profile,
+-                    TransformOptions::default(),
+-                )
+-                .ok()
+-        } else {
+-            None
+-        };
+-        let (src_profile, transform_u8) = if transform_in_place_u8.is_some() {
+-            (Some(src_profile), OnceLock::new())
+-        } else {
+-            let transform_u8 = src_profile
+-                .create_transform_8bit(
+-                    src_layout,
+-                    &dest_profile,
+-                    Layout::Rgb,
+-                    TransformOptions::default(),
+-                )
+-                .ok()?;
+-            (None, OnceLock::from(Some(transform_u8)))
+-        };
+-
+-        Some(Self(Arc::new(ICCColorRepr {
+-            number_components,
+-            is_srgb,
+-            is_lab,
+-            src_profile,
+-            src_layout,
+-            transform_u8,
+-            transform_in_place_u8,
+-            transform_in_place_luma_u8,
+-        })))
+-    }
+-
+-    pub(super) fn number_components(&self) -> usize {
+-        self.0.number_components
+-    }
+-
+-    pub(super) fn is_srgb(&self) -> bool {
+-        self.0.is_srgb
+-    }
+-
+-    pub(super) fn is_lab(&self) -> bool {
+-        self.0.is_lab
+-    }
+-
+-    fn transform_u8(&self) -> Option<&Arc<Transform8BitExecutor>> {
+-        self.0
+-            .transform_u8
+-            .get_or_init(|| {
+-                self.0
+-                    .src_profile
+-                    .as_ref()?
+-                    .create_transform_8bit(
+-                        self.0.src_layout,
+-                        &ColorProfile::new_srgb(),
+-                        Layout::Rgb,
+-                        TransformOptions::default(),
+-                    )
+-                    .ok()
+-            })
+-            .as_ref()
+-    }
+-
+-    fn transform_in_place_u8(
+-        &self,
+-    ) -> Option<&Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>> {
+-        self.0.transform_in_place_u8.as_ref()
+-    }
++    pub(super) fn new(_profile: &[u8], _number_components: usize) -> Option<Self> { None }
++    pub(super) fn number_components(&self) -> usize { self.n }
++    pub(super) fn is_srgb(&self) -> bool { false }
++    pub(super) fn is_lab(&self) -> bool { false }
+ }
+ 
+ impl ToRgb for ICCProfile {
+-    fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
+-        self.transform_u8()?.transform(input, output).ok()?;
+-
+-        Some(())
+-    }
+-
+-    fn convert_in_place(&self, input: &mut [u8]) -> Option<()> {
+-        if !self.is_srgb() {
+-            self.transform_in_place_u8()?.transform(input).ok()?;
+-        }
+-
+-        Some(())
+-    }
++    fn convert(&self, _input: &[u8], _output: &mut [u8]) -> Option<()> { None }
++    fn convert_in_place(&self, _input: &mut [u8]) -> Option<()> { None }
+ }
+ 
+ impl ToLuma for ICCProfile {
+-    fn to_luma(&self, input: &mut [u8]) -> Option<()> {
+-        if self.number_components() != 1 {
+-            return None;
+-        }
+-
+-        self.0
+-            .transform_in_place_luma_u8
+-            .as_ref()?
+-            .transform(input)
+-            .ok()?;
+-
+-        Some(())
+-    }
++    fn to_luma(&self, _input: &mut [u8]) -> Option<()> { None }
+ }
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/color/lab.rs b/hayro-interpret/src/color/lab.rs
+--- a/hayro-interpret-0.8.0/src/color/lab.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/color/lab.rs	2026-10-16 02:09:20
+@@ -1,44 +1,49 @@
+ use super::ToRgb;
+-use super::icc::ICCProfile;
+ use hayro_syntax::object::Dict;
+ use hayro_syntax::object::dict::keys::{BLACK_POINT, RANGE, WHITE_POINT};
+-use moxcms::{ColorProfile, Xyzd};
+ 
+ #[derive(Debug, Clone)]
+ pub(crate) struct Lab {
+     pub(super) range: [f32; 4],
+-    profile: ICCProfile,
++    wp: [f32; 3],
+ }
+ 
+ impl Lab {
+     pub(super) fn new(dict: &Dict<'_>) -> Option<Self> {
+-        let white_point = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([1.0, 1.0, 1.0]);
+-        // Not sure how this should be used.
++        let wp = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([0.9505, 1.0, 1.089]);
+         let _black_point = dict.get::<[f32; 3]>(BLACK_POINT).unwrap_or([0.0, 0.0, 0.0]);
+-        let range = dict
+-            .get::<[f32; 4]>(RANGE)
+-            .unwrap_or([-100.0, 100.0, -100.0, 100.0]);
+-
+-        let mut profile =
+-            ColorProfile::new_from_slice(include_bytes!("../../assets/LAB.icc")).ok()?;
+-        profile.white_point = Xyzd::new(
+-            white_point[0] as f64,
+-            white_point[1] as f64,
+-            white_point[2] as f64,
+-        );
+-
+-        let profile = ICCProfile::new_from_src_profile(profile, false, 3)?;
+-
+-        Some(Self { range, profile })
++        let range = dict.get::<[f32; 4]>(RANGE).unwrap_or([-100.0, 100.0, -100.0, 100.0]);
++        Some(Self { range, wp })
+     }
+ }
+ 
++fn finv(t: f32) -> f32 { if t > 6.0 / 29.0 { t * t * t } else { 3.0 * (6.0f32 / 29.0).powi(2) * (t - 4.0 / 29.0) } }
++fn gamma(c: f32) -> u8 {
++    let c = c.clamp(0.0, 1.0);
++    let v = if c <= 0.0031308 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
++    (v * 255.0 + 0.5) as u8
++}
++
++// no_std port: analytic Lab (u8-encoded L*0..100, a/b -128..127) -> sRGB.
+ impl ToRgb for Lab {
+     fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
+-        self.profile.convert(input, output)
++        for (i, o) in input.chunks_exact(3).zip(output.chunks_exact_mut(3)) {
++            let l = i[0] as f32 * 100.0 / 255.0;
++            let a = i[1] as f32 - 128.0;
++            let b = i[2] as f32 - 128.0;
++            let fy = (l + 16.0) / 116.0;
++            let x = self.wp[0] * finv(fy + a / 500.0);
++            let y = self.wp[1] * finv(fy);
++            let z = self.wp[2] * finv(fy - b / 200.0);
++            o[0] = gamma(3.2406 * x - 1.5372 * y - 0.4986 * z);
++            o[1] = gamma(-0.9689 * x + 1.8758 * y + 0.0415 * z);
++            o[2] = gamma(0.0557 * x - 0.2040 * y + 1.0570 * z);
++        }
++        Some(())
+     }
+ 
+     fn convert_in_place(&self, input: &mut [u8]) -> Option<()> {
+-        self.profile.convert_in_place(input)
++        let src: std::vec::Vec<u8> = input.to_vec();
++        self.convert(&src, input)
+     }
+ }
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/context.rs b/hayro-interpret/src/context.rs
+--- a/hayro-interpret-0.8.0/src/context.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/context.rs	2026-10-16 02:09:20
+@@ -12,7 +12,7 @@
+ use hayro_syntax::page::Resources;
+ use hayro_syntax::xref::XRef;
+ use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use smallvec::smallvec;
+ use std::cell::RefCell;
+ use std::rc::Rc;
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/encode.rs b/hayro-interpret/src/encode.rs
+--- a/hayro-interpret-0.8.0/src/encode.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/encode.rs	2026-10-16 02:09:20
+@@ -6,7 +6,7 @@
+ use crate::shading::{ShadingFunction, ShadingType, Triangle};
+ use crate::util::x_y_advances;
+ use kurbo::{Affine, Point, Rect};
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use smallvec::{ToSmallVec, smallvec};
+ use std::sync::Arc;
+ 
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/blob.rs b/hayro-interpret/src/font/blob.rs
+--- a/hayro-interpret-0.8.0/src/font/blob.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/blob.rs	2026-10-16 02:09:20
+@@ -1,7 +1,7 @@
+ use crate::font::UNITS_PER_EM;
+ use crate::font::outline::OutlinePath;
+ use kurbo::BezPath;
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::instance::{LocationRef, Size};
+ use skrifa::metrics::GlyphMetrics;
+ use skrifa::outline::{DrawSettings, Engine, HintingInstance, HintingOptions, Target};
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/cid.rs b/hayro-interpret/src/font/cid.rs
+--- a/hayro-interpret-0.8.0/src/font/cid.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/cid.rs	2026-10-16 02:09:20
+@@ -13,7 +13,7 @@
+ use hayro_syntax::object::dict::keys::*;
+ use hayro_syntax::object::{Array, Object};
+ use kurbo::{BezPath, Vec2};
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::attribute::Style;
+ use skrifa::raw::collections::int_set::Domain;
+ use skrifa::{FontRef, GlyphId, MetadataProvider};
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/glyph_simulator.rs b/hayro-interpret/src/font/glyph_simulator.rs
+--- a/hayro-interpret-0.8.0/src/font/glyph_simulator.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/glyph_simulator.rs	2026-10-16 02:09:20
+@@ -1,4 +1,4 @@
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::GlyphId;
+ use std::cell::{Cell, RefCell};
+ 
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/standard_font.rs b/hayro-interpret/src/font/standard_font.rs
+--- a/hayro-interpret-0.8.0/src/font/standard_font.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/standard_font.rs	2026-10-16 02:09:20
+@@ -10,7 +10,7 @@
+ use hayro_syntax::object::Name;
+ use hayro_syntax::object::dict::keys::{BASE_FONT, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE};
+ use kurbo::BezPath;
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::GlyphId;
+ use skrifa::raw::TableProvider;
+ use std::cell::RefCell;
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/true_type.rs b/hayro-interpret/src/font/true_type.rs
+--- a/hayro-interpret-0.8.0/src/font/true_type.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/true_type.rs	2026-10-16 02:09:20
+@@ -15,7 +15,7 @@
+ use hayro_syntax::object::Stream;
+ use hayro_syntax::object::dict::keys::*;
+ use kurbo::BezPath;
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::attribute::Style;
+ use skrifa::raw::TableProvider;
+ use skrifa::raw::tables::cmap::PlatformId;
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/type1.rs b/hayro-interpret/src/font/type1.rs
+--- a/hayro-interpret-0.8.0/src/font/type1.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/type1.rs	2026-10-16 02:09:20
+@@ -10,7 +10,7 @@
+ use hayro_syntax::object::Stream;
+ use hayro_syntax::object::dict::keys::{FONT_DESC, FONT_FILE, FONT_FILE3};
+ use kurbo::BezPath;
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::GlyphId;
+ use std::sync::Arc;
+ 
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/font/type3.rs b/hayro-interpret/src/font/type3.rs
+--- a/hayro-interpret-0.8.0/src/font/type3.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/font/type3.rs	2026-10-16 02:09:20
+@@ -18,7 +18,7 @@
+ use hayro_syntax::object::dict::keys::{CHAR_PROCS, FONT_BBOX, FONT_MATRIX, RESOURCES};
+ use hayro_syntax::page::Resources;
+ use kurbo::{Affine, BezPath, Rect};
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use skrifa::GlyphId;
+ 
+ #[derive(Debug)]
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/interpret/mod.rs b/hayro-interpret/src/interpret/mod.rs
+--- a/hayro-interpret-0.8.0/src/interpret/mod.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/interpret/mod.rs	2026-10-16 02:09:20
+@@ -19,7 +19,7 @@
+ use hayro_syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_stream};
+ use hayro_syntax::page::{Page, Resources};
+ use kurbo::{Affine, Point, Shape};
+-use rustc_hash::FxHashMap;
++use crate::FxHashMap;
+ use smallvec::smallvec;
+ use std::sync::Arc;
+ 
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/lib.rs b/hayro-interpret/src/lib.rs
+--- a/hayro-interpret-0.8.0/src/lib.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/lib.rs	2026-10-16 02:09:20
+@@ -59,3 +59,7 @@
+ pub use types::*;
+ pub use util::{RectExt, TransformExt};
+ pub use x_object::soft_mask::*;
++
++pub(crate) type FxHashMap<K, V> = hashbrown::HashMap<K, V, rustc_hash::FxBuildHasher>;
++#[allow(dead_code)]
++pub(crate) type FxHashSet<K> = hashbrown::HashSet<K, rustc_hash::FxBuildHasher>;
+diff -ruN -x examples -x Cargo.lock -x .cargo_vcs_info.json a/hayro-interpret-0.8.0/src/types.rs b/hayro-interpret/src/types.rs
+--- a/hayro-interpret-0.8.0/src/types.rs	2006-07-24 05:21:28
++++ b/hayro-interpret/src/types.rs	2026-10-16 02:09:20
+@@ -19,7 +19,7 @@
+ 
+ impl CacheKey for ClipPath {
+     fn cache_key(&self) -> u128 {
+-        hash128(&(&self.path.to_svg(), &self.fill))
++        hash128(&(&format!("{:?}", self.path), &self.fill))
+     }
+ }
+ 

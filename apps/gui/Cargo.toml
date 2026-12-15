@@ -1,0 +1,67 @@
+# MikroOS Ring-3 GUI stack — a standalone no_std Rust project, built separately
+# from the kernel (its own [workspace]) and producing flat static ELF programs
+# the kernel loads under /system and /apps.
+#
+# GUI Phase 1 layout:
+#   /system/compositor  — owns the framebuffer, composes the screen
+#   /system/windowd     — window manager (placement, focus, decorations)
+#   /system/inputd      — input router (keyboard + mouse → events)
+#   /system/desktop     — desktop shell (wallpaper, dock, launcher)
+#   /apps/filemanager   — file manager
+#   /apps/terminal      — terminal emulator
+#   /apps/settings      — settings panel
+[package]
+name = "mikro-gui"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS Ring-3 GUI stack (compositor, window manager, desktop, apps)"
+
+[dependencies]
+# Shared user/kernel ABI (syscall numbers + repr(C) structs + flags).
+mikro-abi = { path = "../../crates/mikro-abi" }
+# Shared Ring-3 syscall wrappers (raw stubs + the wrappers common with userland).
+libmikro = { path = "../../crates/libmikro" }
+# Pure image decoders (BMP/ICO/PNG/JPEG/SVG), re-exported as `crate::image`.
+mikro-image = { path = "../../crates/mikro-image" }
+# Pure font rasterizers (bitmap + TrueType), re-exported as crate::font / crate::ttf.
+mikro-font = { path = "../../crates/mikro-font" }
+
+# Shared GUI library: renderer, widgets, window manager, terminal view, protocol.
+# Each binary below links this once instead of re-`#[path]`-including the modules.
+[lib]
+name = "mikro_gui"
+path = "src/lib.rs"
+
+# Every GUI app is now its own crate (workspace members below) depending on this
+# `mikro-gui` library; this package is therefore lib-only.
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+# opt-level 3 (not "z"): the image decoders (DEFLATE/inflate, JPEG IDCT, SVG
+# rasterization) and the compositor's per-pixel blend/blit loops are
+# compute-heavy — under QEMU TCG emulation every saved instruction counts, and
+# level 3's unrolling/vectorization helps those loops. The binary-size growth
+# is absorbed by the enlarged TCG translation cache (tb-size=1024).
+opt-level = 3
+lto = true
+
+[workspace]
+# The `mikro-gui` library (this package) plus one crate per extracted app. The
+# shared `.cargo/config.toml` + `link.ld` + `[profile.*]` here apply to every
+# member; build.rs builds the whole workspace and stages each app's binary.
+members = [
+    "compositor", "windowd", "inputd", "desktop",
+    "filemanager", "terminal", "settings", "greeter", "calculator", "taskmanager",
+    "preview", "notepad", "paint", "camera",
+    "notes", "calendar", "reminders", "photos", "diskutil", "systeminfo",
+    "screenshot",
+]
+
+# no_std forks of the hayro PDF crates (used by Preview), vendored with their
+# licenses; see third_party/hayro/README.md for the upstream version + patches.
+[patch.crates-io]
+hayro = { path = "../../third_party/hayro/hayro" }
+hayro-interpret = { path = "../../third_party/hayro/hayro-interpret" }

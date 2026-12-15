@@ -1,0 +1,12 @@
+# MikroOS GUI app: settings — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "settings"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "settings"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

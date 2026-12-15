@@ -1,0 +1,12 @@
+# MikroOS GUI app: task manager — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "taskmanager"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "taskmanager"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

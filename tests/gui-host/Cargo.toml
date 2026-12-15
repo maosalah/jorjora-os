@@ -1,0 +1,32 @@
+# Host-side tests for the MikroOS GUI toolkit (apps/gui).
+#
+# Compiles the REAL no_std+alloc GUI sources (canvas, design, widget, icon,
+# surface, text_layout) for the host via `#[path]` module includes, with a
+# host shim for `crate::sys` (no syscalls) and `crate::i18n`, then runs
+# golden-image rendering tests and widget event->state tests.
+#
+# This is deliberately NOT a member of the root workspace (own [workspace]
+# table). The repo's .cargo/config.toml forces a bare-metal target, so run it
+# from outside the repo: see scripts/host-gui-tests.sh.
+[package]
+name = "mikro-gui-host-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "mikro_gui_host_tests"
+path = "src/lib.rs"
+# The library is only a harness for the integration tests.
+doctest = false
+
+[dependencies]
+mikro-abi = { path = "../../crates/mikro-abi" }
+mikro-font = { path = "../../crates/mikro-font" }
+mikro-image = { path = "../../crates/mikro-image" }
+
+[profile.dev]
+# Glyph rasterization and AA loops are slow unoptimized; keep tests snappy.
+opt-level = 2
+
+[workspace]

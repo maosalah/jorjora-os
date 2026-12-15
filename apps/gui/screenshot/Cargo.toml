@@ -1,0 +1,14 @@
+# MikroOS GUI app: screenshot — annotate / crop / copy / save a screen capture
+# (opened by the compositor with the capture's PNG path). Its own crate,
+# linking the shared `mikro-gui` library.
+[package]
+name = "screenshot"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "screenshot"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

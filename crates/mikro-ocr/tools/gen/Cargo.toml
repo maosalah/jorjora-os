@@ -1,0 +1,13 @@
+# Offline generator: ONNX (PaddleOCR) -> burn Rust source + .bpk weights.
+# Not part of any build; run via ../regen.sh. Own [workspace] so it never
+# joins the mikro-ocr or root workspaces.
+[package]
+name = "mikro-ocr-gen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+burn-onnx = "0.22.0"
+
+[workspace]

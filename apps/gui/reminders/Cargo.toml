@@ -1,0 +1,13 @@
+# MikroOS GUI app: reminders — to-do lists with due-date alerts.
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "reminders"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "reminders"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

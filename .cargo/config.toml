@@ -1,0 +1,23 @@
+[unstable]
+build-std = ["core", "compiler_builtins", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
+
+[build]
+target = "x86_64-unknown-none"
+
+[target.x86_64-unknown-none]
+runner = "bootimage runner"
+# force-frame-pointers: keeps RBP chains intact so the panic handler can print
+# a backtrace (kernel::klog::write_backtrace; symbolize with scripts/symbolize.sh).
+# stack-protector=strong: stack canaries on every function with arrays or
+# address-taken locals (also applied to core/alloc via build-std). The guard
+# `__stack_chk_guard` and `__stack_chk_fail` live in kernel::canary; the guard
+# is seeded from the CSPRNG as the first act of kernel_main. Ring-3 apps
+# (apps/gui, apps/bin) have their own .cargo/config.toml and are unaffected.
+rustflags = ["-C", "relocation-model=static", "-C", "link-arg=-no-pie", "-C", "force-frame-pointers=yes", "-Z", "stack-protector=strong"]
+
+# aarch64 port (src/arm64): `cargo run --target aarch64-unknown-none-softfloat -p mikro_os`
+# boots QEMU `virt` under HVF on Apple Silicon (scripts/run-arm64.sh).
+[target.aarch64-unknown-none-softfloat]
+runner = "scripts/run-arm64.sh"
+rustflags = ["-C", "relocation-model=static", "-C", "force-frame-pointers=yes"]

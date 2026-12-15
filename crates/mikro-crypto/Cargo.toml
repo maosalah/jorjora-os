@@ -1,0 +1,16 @@
+# MikroOS cryptography library.
+#
+# `#![no_std]`, no alloc, no other dependencies. ONE audited implementation used
+# by the kernel (executable-signature verification + PBKDF2 key derivation) AND
+# by the kernel's `build.rs` (a build-dependency) to compute the signature
+# manifest — so the host signer and the runtime verifier can never disagree.
+[package]
+name = "mikro-crypto"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS crypto: SHA-2, HMAC/HKDF/PBKDF2, AES(-GCM/-XTS), ChaCha20-Poly1305, X25519, Ed25519, P-256/P-384, RSA"
+
+[lib]
+name = "mikro_crypto"
+
+[dependencies]

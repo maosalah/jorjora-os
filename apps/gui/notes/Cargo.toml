@@ -1,0 +1,13 @@
+# MikroOS GUI app: notes — rich plain-text notes shared with the desktop notes widget.
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "notes"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "notes"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

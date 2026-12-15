@@ -1,0 +1,16 @@
+# TLS 1.3 client (RFC 8446) + X.509 path validation for MikroOS.
+#
+# `#![no_std]` + `alloc`. Crypto comes from the in-tree `mikro-crypto`; the
+# transport, RNG and clock are supplied by the caller, so the same code runs over
+# MikroOS TCP sockets (apps/bin) and over std::net in the host tests.
+[package]
+name = "mikro-tls"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS TLS 1.3 client with X.509 certificate validation"
+
+[lib]
+name = "mikro_tls"
+
+[dependencies]
+mikro-crypto = { path = "../mikro-crypto" }

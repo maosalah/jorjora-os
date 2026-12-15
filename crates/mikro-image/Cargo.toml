@@ -1,0 +1,15 @@
+# Pure image codecs (PNG/JPEG/GIF/BMP/ICO/SVG decode; PNG/JPEG/BMP encode) for MikroOS.
+#
+# `#![no_std]` + `alloc`, no other dependencies: decoders take byte slices and
+# return an `Image` pixel buffer, with no tie to the kernel, syscalls, or the
+# renderer. Consumed by the Ring-3 GUI (`apps/gui`).
+[package]
+name = "mikro-image"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS image codecs (PNG, JPEG, GIF, BMP, ICO, SVG)"
+
+[lib]
+name = "mikro_image"
+
+[dependencies]

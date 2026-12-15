@@ -1,0 +1,8 @@
+[package]
+name = "std-shim"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+spin = { version = "0.10", default-features = false, features = ["mutex", "spin_mutex", "once", "lazy"] }
+hashbrown = { version = "0.16", default-features = false, features = ["default-hasher"] }
+core_maths = "0.1"

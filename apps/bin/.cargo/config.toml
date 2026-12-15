@@ -1,0 +1,33 @@
+[build]
+target = "x86_64-unknown-none"
+
+[unstable]
+build-std = ["core", "compiler_builtins", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
+
+[target.x86_64-unknown-none]
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-no-pie",
+    "-C", "link-arg=-T",
+    "-C", "link-arg=link.ld",
+]
+
+# aarch64 port: `cargo build --release --target aarch64-unknown-none` (hard-float;
+# driven by crates/kernel/build.rs for aarch64 kernel builds, whose own target is
+# aarch64-unknown-none-softfloat). Same link.ld (0x0800_0000, page-aligned W^X
+# segments). The flags are self-contained (frame pointers + stack protector, as
+# the x86 build inherits from the repo-root config); any repo-root
+# [target.aarch64-unknown-none] flags merge on top.
+[target.aarch64-unknown-none]
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-no-pie",
+    "-C", "link-arg=-T",
+    "-C", "link-arg=link.ld",
+    # 4 KiB segment alignment like x86 (lld defaults to 64 KiB on aarch64).
+    "-C", "link-arg=-zmax-page-size=4096",
+    "-C", "link-arg=-zcommon-page-size=4096",
+    "-C", "force-frame-pointers=yes",
+    "-Z", "stack-protector=strong",
+]

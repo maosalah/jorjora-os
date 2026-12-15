@@ -1,0 +1,12 @@
+# MikroOS GUI app: paint — drawing app, its own crate linking `mikro-gui`.
+[package]
+name = "paint"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "paint"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

@@ -1,0 +1,12 @@
+# MikroOS GUI app: calculator — its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "calculator"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "calculator"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

@@ -1,0 +1,13 @@
+# MikroOS GUI app: diskutil — disks, partitions, usage, cleanup and mounting.
+# Its own crate, linking the shared `mikro-gui` library.
+[package]
+name = "diskutil"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "diskutil"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

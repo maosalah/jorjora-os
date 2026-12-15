@@ -1,0 +1,45 @@
+# Pure-Rust OCR for MikroOS: PaddleOCR PP-OCRv3 text detection (DB) + text
+# recognition (SVTR/CTC), run through burn's CPU backend (`burn-flex`).
+#
+# `#![no_std]` + `alloc`. Needs a HARD-FLOAT target (SSE2), e.g.
+# apps/gui/targets/x86_64-mikro-hf.json — the soft-float x86_64-unknown-none
+# GUI target is far too slow for convolution-heavy inference.
+#
+# The network *code* is generated ahead of time by burn-onnx (tools/regen.sh)
+# and checked in under src/model/; the network *weights* are NOT embedded:
+# callers read the `.bpk` files (apps/gui/assets/ocr/) at runtime and pass the
+# bytes to `Ocr::new`.
+#
+# Own [workspace] (and excluded from the root workspace) so burn's dependency
+# tree never enters the kernel's Cargo.lock. Host tests: tools/host-tests.sh.
+[package]
+name = "mikro-ocr"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS OCR (PaddleOCR PP-OCRv3 det+rec on burn, no_std)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "mikro_ocr"
+
+[dependencies]
+burn = { version = "0.22.0", default-features = false, features = ["flex"] }
+burn-flex = { version = "0.22.0", default-features = false, features = ["critical-section"] }
+burn-store = { version = "0.22.0", default-features = false }
+mikro-image = { path = "../mikro-image" }
+libm = "0.2"
+
+[dev-dependencies]
+mikro-font = { path = "../mikro-font" }
+
+[workspace]
+
+[profile.dev]
+panic = "abort"
+# Inference is unusably slow unoptimised; tests always build optimised.
+opt-level = 3
+
+[profile.release]
+panic = "abort"
+opt-level = 3

@@ -1,0 +1,12 @@
+# MikroOS GUI app: notepad — text editor, its own crate linking `mikro-gui`.
+[package]
+name = "notepad"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "notepad"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }

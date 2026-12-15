@@ -1,0 +1,20 @@
+# MikroOS GUI app: preview — image + PDF viewer, its own crate linking `mikro-gui`.
+#
+# Built for the HARD-FLOAT target `targets/x86_64-mikro-hf.json` (SSE2 enabled):
+# the PDF rasterizer (hayro, vendored under third_party/hayro) is float-heavy and
+# every f32 op is a compiler-rt libcall on the soft-float x86_64-unknown-none
+# target. The kernel saves/restores SSE state per task (crates/kernel/src/kernel/fpu.rs).
+[package]
+name = "preview"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "preview"
+path = "src/main.rs"
+
+[dependencies]
+mikro-gui = { path = ".." }
+# PDF parse + render (no_std fork, see third_party/hayro/README.md). The 14
+# standard fonts are embedded (~300 KiB); the CJK CMaps are not.
+hayro = { version = "0.8.0", default-features = false, features = ["embed-fonts"] }

@@ -1,0 +1,15 @@
+# Pure WAV/PCM parsing for MikroOS.
+#
+# `#![no_std]` + `alloc`, no other dependencies: takes a byte slice, returns the
+# decoded PCM format + sample bytes, with no tie to the kernel, syscalls, or any
+# audio device. Consumed by the kernel's AC97 driver (`sys_audio_play`).
+[package]
+name = "mikro-audio"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS WAV/PCM decoder"
+
+[lib]
+name = "mikro_audio"
+
+[dependencies]

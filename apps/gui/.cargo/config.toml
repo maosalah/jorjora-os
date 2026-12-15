@@ -1,0 +1,53 @@
+[build]
+target = "x86_64-unknown-none"
+
+[unstable]
+build-std = ["core", "compiler_builtins", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
+# Custom target JSON (targets/x86_64-mikro-hf.json, used by Preview).
+json-target-spec = true
+
+[target.x86_64-unknown-none]
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-no-pie",
+    "-C", "link-arg=-T",
+    "-C", "link-arg=link.ld",
+]
+
+# Hard-float (SSE2) target for apps whose hot loops are floating point — today
+# Preview (PDF rendering via hayro). `targets/x86_64-mikro-hf.json` is
+# x86_64-unknown-none with "+sse,+sse2" and no soft-float ABI. Preview
+# is built for it by a separate `cargo build --target targets/x86_64-mikro-hf.json
+# -p preview` (crates/kernel/build.rs). The repo-root config's
+# [target.x86_64-unknown-none] flags (frame pointers, stack protector) are
+# merged into the soft-float apps' flags; they are repeated here.
+[target.x86_64-mikro-hf]
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-no-pie",
+    "-C", "link-arg=-T",
+    "-C", "link-arg=link.ld",
+    "-C", "force-frame-pointers=yes",
+    "-Z", "stack-protector=strong",
+]
+
+# aarch64 port: the whole workspace (Preview included) builds for the stock
+# hard-float `aarch64-unknown-none` target in one `cargo build --target
+# aarch64-unknown-none --workspace` (crates/kernel/build.rs). FP/NEON is
+# enabled at EL0 and saved per task, so no soft-float split is needed (the
+# kernel itself is aarch64-unknown-none-softfloat). Flags are self-contained
+# (frame pointers + stack protector, like x86 gets from the repo root); any
+# repo-root [target.aarch64-unknown-none] flags merge on top.
+[target.aarch64-unknown-none]
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-no-pie",
+    "-C", "link-arg=-T",
+    "-C", "link-arg=link.ld",
+    # 4 KiB segment alignment like x86 (lld defaults to 64 KiB on aarch64).
+    "-C", "link-arg=-zmax-page-size=4096",
+    "-C", "link-arg=-zcommon-page-size=4096",
+    "-C", "force-frame-pointers=yes",
+    "-Z", "stack-protector=strong",
+]

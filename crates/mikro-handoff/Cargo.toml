@@ -1,0 +1,7 @@
+[package]
+name = "mikro-handoff"
+version = "0.1.0"
+edition = "2021"
+description = "Boot handoff contract between the MikroOS UEFI loader and the kernel"
+
+[dependencies]

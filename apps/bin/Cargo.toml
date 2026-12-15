@@ -1,0 +1,270 @@
+# Standalone Ring-3 userland for MikroOS.
+#
+# This crate is built separately from the kernel (its own `[workspace]` keeps it
+# out of the kernel's package) and produces flat static ELF programs that the
+# kernel loads at 0x0800_0000 and enters at `_start`.
+[package]
+name = "mikro-userland"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS Ring-3 userland programs"
+
+[dependencies]
+# Shared user/kernel ABI (syscall numbers + repr(C) structs + flags).
+mikro-abi = { path = "../../crates/mikro-abi" }
+# Shared Ring-3 syscall wrappers (raw stubs + the wrappers common with the GUI).
+libmikro = { path = "../../crates/libmikro" }
+# SHA-2 / HMAC / AEADs / ECC / RSA — used by the keychain and by mikro-tls.
+# Pure no_std, links cleanly.
+mikro-crypto = { path = "../../crates/mikro-crypto" }
+# TLS 1.3 client + X.509 validation (https:// in httpget, curl, wget, tlsdemo).
+mikro-tls = { path = "../../crates/mikro-tls" }
+
+[[bin]]
+name = "edit"
+path = "src/bin/edit.rs"
+
+[[bin]]
+name = "grep"
+path = "src/bin/grep.rs"
+
+[[bin]]
+name = "cat"
+path = "src/bin/cat.rs"
+
+[[bin]]
+name = "ls"
+path = "src/bin/ls.rs"
+
+[[bin]]
+name = "mkdir"
+path = "src/bin/mkdir.rs"
+
+[[bin]]
+name = "rmdir"
+path = "src/bin/rmdir.rs"
+
+[[bin]]
+name = "touch"
+path = "src/bin/touch.rs"
+
+[[bin]]
+name = "rm"
+path = "src/bin/rm.rs"
+
+[[bin]]
+name = "mv"
+path = "src/bin/mv.rs"
+
+[[bin]]
+name = "cp"
+path = "src/bin/cp.rs"
+
+[[bin]]
+name = "stat"
+path = "src/bin/stat.rs"
+
+[[bin]]
+name = "wc"
+path = "src/bin/wc.rs"
+
+[[bin]]
+name = "head"
+path = "src/bin/head.rs"
+
+[[bin]]
+name = "tail"
+path = "src/bin/tail.rs"
+
+[[bin]]
+name = "chmod"
+path = "src/bin/chmod.rs"
+
+[[bin]]
+name = "which"
+path = "src/bin/which.rs"
+
+[[bin]]
+name = "ps"
+path = "src/bin/ps.rs"
+
+[[bin]]
+name = "echo"
+path = "src/bin/echo.rs"
+
+[[bin]]
+name = "pwd"
+path = "src/bin/pwd.rs"
+
+[[bin]]
+name = "top"
+path = "src/bin/top.rs"
+
+[[bin]]
+name = "htop"
+path = "src/bin/htop.rs"
+
+[[bin]]
+name = "whoami"
+path = "src/bin/whoami.rs"
+
+[[bin]]
+name = "date"
+path = "src/bin/date.rs"
+
+[[bin]]
+name = "kill"
+path = "src/bin/kill.rs"
+
+[[bin]]
+name = "tree"
+path = "src/bin/tree.rs"
+
+[[bin]]
+name = "find"
+path = "src/bin/find.rs"
+
+[[bin]]
+name = "hexdump"
+path = "src/bin/hexdump.rs"
+
+[[bin]]
+name = "readlink"
+path = "src/bin/readlink.rs"
+
+[[bin]]
+name = "ln"
+path = "src/bin/ln.rs"
+
+[[bin]]
+name = "write"
+path = "src/bin/write.rs"
+
+[[bin]]
+name = "append"
+path = "src/bin/append.rs"
+
+[[bin]]
+name = "uname"
+path = "src/bin/uname.rs"
+
+[[bin]]
+name = "uptime"
+path = "src/bin/uptime.rs"
+
+[[bin]]
+name = "sysinfo"
+path = "src/bin/sysinfo.rs"
+
+[[bin]]
+name = "readelf"
+path = "src/bin/readelf.rs"
+
+[[bin]]
+name = "version"
+path = "src/bin/version.rs"
+
+[[bin]]
+name = "about"
+path = "src/bin/about.rs"
+
+[[bin]]
+name = "ping"
+path = "src/bin/ping.rs"
+
+[[bin]]
+name = "ifconfig"
+path = "src/bin/ifconfig.rs"
+
+[[bin]]
+name = "netstat"
+path = "src/bin/netstat.rs"
+
+[[bin]]
+name = "route"
+path = "src/bin/route.rs"
+
+[[bin]]
+name = "arp"
+path = "src/bin/arp.rs"
+
+[[bin]]
+name = "nslookup"
+path = "src/bin/nslookup.rs"
+
+[[bin]]
+name = "ping6"
+path = "src/bin/ping6.rs"
+
+[[bin]]
+name = "nc"
+path = "src/bin/nc.rs"
+
+[[bin]]
+name = "traceroute"
+path = "src/bin/traceroute.rs"
+
+[[bin]]
+name = "httpget"
+path = "src/bin/httpget.rs"
+
+[[bin]]
+name = "udptest"
+path = "src/bin/udptest.rs"
+
+[[bin]]
+name = "curl"
+path = "src/bin/curl.rs"
+
+[[bin]]
+name = "wget"
+path = "src/bin/wget.rs"
+
+[[bin]]
+name = "keychain"
+path = "src/bin/keychain.rs"
+
+[[bin]]
+name = "ntpdate"
+path = "src/bin/ntpdate.rs"
+
+[[bin]]
+name = "fw"
+path = "src/bin/fw.rs"
+
+[[bin]]
+name = "dmesg"
+path = "src/bin/dmesg.rs"
+
+[[bin]]
+name = "tlsdemo"
+path = "src/bin/tlsdemo.rs"
+
+
+[profile.dev]
+panic = "abort"
+
+[[bin]]
+name = "logd"
+path = "src/bin/logd.rs"
+
+[[bin]]
+name = "env"
+path = "src/bin/env.rs"
+
+[[bin]]
+name = "poweroff"
+path = "src/bin/poweroff.rs"
+
+[[bin]]
+name = "reboot"
+path = "src/bin/reboot.rs"
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+lto = true
+
+# Decouple from the kernel package so `cargo build` at the repo root never tries
+# to pull these bare-metal binaries into the host build.
+[workspace]

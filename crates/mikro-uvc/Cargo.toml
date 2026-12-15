@@ -1,0 +1,22 @@
+# Pure USB Video Class (UVC) logic for MikroOS.
+#
+# `#![no_std]` + `alloc`, no other dependencies: descriptor parsing, format /
+# alternate-setting selection, probe/commit encoding, payload-header stripping
+# and frame assembly, plus pixel conversion (YUY2/NV12 -> XRGB) and the MJPEG
+# default-Huffman-table fix-up. No tie to the xHCI driver or to any syscall, so
+# every piece runs (and is unit-tested) on the host:
+#   cd /tmp && cargo +nightly test --manifest-path <repo>/Cargo.toml -p mikro-uvc
+# Consumed by the kernel's xHCI/UVC driver and by the Camera app.
+[package]
+name = "mikro-uvc"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS USB Video Class (UVC) parsing, negotiation and frame assembly"
+
+[lib]
+name = "mikro_uvc"
+
+[dependencies]
+
+[dev-dependencies]
+mikro-image = { path = "../mikro-image" }

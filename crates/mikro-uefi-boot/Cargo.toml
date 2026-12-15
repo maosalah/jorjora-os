@@ -1,0 +1,36 @@
+# MikroOS UEFI loader (x86_64-unknown-uefi and aarch64-unknown-uefi).
+#
+# Its own workspace (excluded from the root one): it builds only for the UEFI
+# targets and keeps the `uefi` crate out of the kernel's Cargo.lock.
+#   cargo build --release --target x86_64-unknown-uefi
+#   cargo build --release --target aarch64-unknown-uefi
+# (run from this directory; scripts/mkesp.sh does it for you).
+[package]
+name = "mikro-uefi-boot"
+version = "0.1.0"
+edition = "2021"
+description = "MikroOS UEFI boot loader: A/B slots, Ed25519 kernel verification, TPM measurement, boot menu"
+
+[[bin]]
+name = "mikro-uefi-boot"
+path = "src/main.rs"
+
+[dependencies]
+uefi = { version = "=0.41.0", features = ["alloc", "global_allocator", "panic_handler"] }
+mikro-handoff = { path = "../mikro-handoff" }
+mikro-crypto = { path = "../mikro-crypto" }
+
+# x86: bootloader 0.9's `BootInfo` layout (vendored), which the kernel's
+# `_start` receives exactly as from the BIOS bootloader.
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+bootloader = { package = "mikro-bootinfo", path = "../mikro-bootinfo" }
+
+[workspace]
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
