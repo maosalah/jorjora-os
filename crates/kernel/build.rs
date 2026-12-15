@@ -223,6 +223,8 @@ fn generate_embedded_assets(root: &Path, out_dir: &Path) {
             // built-in gradient (wm::shell_ext), so a checkout that ships no
             // wallpaper image still builds.
             if *vfs_rel == "wallpaper.bmp" {
+                // Still watched, so adding one later re-runs this script.
+                println!("cargo:rerun-if-changed={}", host.display());
                 println!("cargo:warning=no wallpaper at {}; the desktop uses its gradient", host.display());
                 continue;
             }
